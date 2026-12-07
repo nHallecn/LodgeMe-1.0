@@ -6,7 +6,7 @@ LodgeMe is a modern, high-end rental marketplace designed specifically for the C
 okay
 ### For Tenants
 
-* **Advanced Property Search:** Find rentals by city, neighborhood, price range, and room type.
+* **Advanced Property Search:** Find rentals by city, neighborhood,price range, and room type.
 * **Interactive Map View:** Visually locate available rentals using Leaflet.js and OpenStreetMap.
 * **Schedule Physical Visits:** Request and manage physical property viewings directly through the platform.
 * **Secure Bookings:** Book rooms and track your rental status seamlessly.
