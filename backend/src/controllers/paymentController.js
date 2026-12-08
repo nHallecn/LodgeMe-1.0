@@ -5,7 +5,7 @@ exports.recordPayment = async (req, res, next) => {
   try {
     const { bookingId, amount, paymentDate, paymentMethod, receiptNumber, notes } = req.body;
     const paymentId = await PaymentService.recordPayment(
-      bookingId, req.user.id, amount, paymentDate, paymentMethod, receiptNumber, notes
+      bookingId, req.resourceOwner, amount, paymentDate, paymentMethod, receiptNumber, notes
     );
     res.status(201).json({ message: "Payment recorded successfully", paymentId });
   } catch (e) { next(e); }

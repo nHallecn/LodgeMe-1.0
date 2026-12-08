@@ -1,8 +1,9 @@
 const pool = require("../config/db");
+const { randomUUID } = require("node:crypto");
 
 class User {
   static async create(name, email, hashedPassword, role = "tenant") {
-    const openId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const openId = randomUUID();
     const [result] = await pool.execute(
       "INSERT INTO users (openId, name, email, password, role) VALUES (?, ?, ?, ?, ?)",
       [openId, name, email, hashedPassword, role]

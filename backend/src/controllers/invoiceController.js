@@ -2,7 +2,7 @@ const InvoiceService = require("../services/InvoiceService");
 
 exports.createInvoice = async (req, res, next) => {
   try {
-    const landlordId = req.user.id;
+    const landlordId = req.resourceOwner;
     const { bookingId, amount, dueDate } = req.body;
     const invoiceId = await InvoiceService.createInvoice(bookingId, landlordId, amount, dueDate);
     res.status(201).json({ message: "Invoice created successfully", invoiceId });

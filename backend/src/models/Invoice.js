@@ -34,7 +34,7 @@ class Invoice {
   static async updateStatus(id, status, paidDate = null) {
     const [result] = await pool.execute(
       "UPDATE invoices SET status = ?, paidDate = ? WHERE id = ?",
-      [status, paidDate, id]
+      [status, status === "paid" ? (paidDate || new Date().toISOString().slice(0, 10)) : null, id]
     );
     return result.affectedRows;
   }

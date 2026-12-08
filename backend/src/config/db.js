@@ -7,7 +7,7 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME     || "lodgeme_db",
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0,
+  queueLimit: 100,
 });
 
 module.exports = pool;
