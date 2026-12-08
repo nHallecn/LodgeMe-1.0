@@ -2,6 +2,7 @@ const pool = require("../config/db");
 
 function safeJson(val, fallback) {
   if (!val) return fallback;
+  if (typeof val === 'object') return val;
   try { return JSON.parse(val); } catch { return fallback; }
 }
 
@@ -40,7 +41,8 @@ function normaliseRoom(row) {
     price:          parseFloat(row.monthlyRent) || 0,
     monthlyRent:    parseFloat(row.monthlyRent) || 0,
     cautionDeposit: row.cautionDeposit,
-    isAvailable:    Boolean(row.isAvailable),
+    isAvailable:    Boolean(row.isAvailable) && !Boolean(row.occupied),
+    occupied:       Boolean(row.occupied),
     description:    row.description || "",
     images:         safeJson(row.images, []),
   };
@@ -53,6 +55,11 @@ function attachRooms(properties, rooms) {
     if (!prop) continue;
     prop.rooms.push(normaliseRoom(room));
     if (prop.type === "Property" && room.roomType) prop.type = room.roomType;
+  }
+  // Compute occupancy from actual room records, not mutable counters.
+  for (const prop of map.values()) {
+    prop.totalRooms = prop.rooms.length;
+    prop.occupiedRooms = prop.rooms.filter(room => room.occupied).length;
   }
   // Sort in JS — no MySQL sort buffer needed
   for (const prop of map.values()) {
@@ -67,7 +74,8 @@ async function fetchRooms(propertyIds) {
   // NO ORDER BY — sort happens in JS via attachRooms
   const [rows] = await pool.execute(
     `SELECT id, propertyId, roomNumber, roomType, capacity, monthlyRent,
-            cautionDeposit, isAvailable, description, images
+            cautionDeposit, isAvailable, description, images,
+            EXISTS (SELECT 1 FROM bookings b WHERE b.roomId = rooms.id AND b.status = 'active' AND b.startDate <= CURRENT_DATE AND (b.endDate IS NULL OR b.endDate > CURRENT_DATE)) AS occupied
      FROM rooms WHERE propertyId IN (${placeholders})`,
     propertyIds
   );
@@ -128,40 +136,31 @@ class Property {
       params.push(like, like, like);
     }
 
-    // Limit/offset without ORDER BY — stable on InnoDB (insertion order)
-    if (limit !== undefined && limit !== "") {
-      const lim = parseInt(limit);
-      if (!isNaN(lim)) { query += " LIMIT ?"; params.push(lim); }
+    // Apply room predicates before paging, using bound values only.
+    const roomWhere = [];
+    if (minPrice !== undefined && minPrice !== "") { const n = Number(minPrice); if (Number.isFinite(n) && n >= 0) { roomWhere.push("r.monthlyRent >= ?"); params.push(n); } }
+    if (maxPrice !== undefined && maxPrice !== "") { const n = Number(maxPrice); if (Number.isFinite(n) && n >= 0) { roomWhere.push("r.monthlyRent <= ?"); params.push(n); } }
+    if (roomType) { roomWhere.push("r.roomType = ?"); params.push(String(roomType)); }
+    if (isAvailable !== undefined && isAvailable !== "") {
+      const avail = isAvailable === true || isAvailable === "true" || isAvailable === "1";
+      roomWhere.push((avail ? "" : "NOT ") + "(r.isAvailable = TRUE AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.roomId = r.id AND b.status = 'active' AND b.startDate <= CURRENT_DATE AND (b.endDate IS NULL OR b.endDate > CURRENT_DATE)))");
     }
-    if (offset !== undefined && offset !== "") {
-      const off = parseInt(offset);
-      if (!isNaN(off)) { query += " OFFSET ?"; params.push(off); }
+    if (roomWhere.length) query += " AND EXISTS (SELECT 1 FROM rooms r WHERE r.propertyId = properties.id AND " + roomWhere.join(" AND ") + ")";
+    const pageSize = Number(limit ?? 50);
+    const pageOffset = Number(offset ?? 0);
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100 || !Number.isSafeInteger(pageOffset) || pageOffset < 0) {
+      throw Object.assign(new Error("Invalid pagination (limit 1–100, offset >= 0)"), {statusCode: 400});
     }
+    query += " ORDER BY createdAt DESC, id DESC LIMIT ? OFFSET ?";
+    params.push(pageSize, pageOffset);
 
     const [propRows] = await pool.execute(query, params);
     if (!propRows.length) return [];
 
     const properties = propRows.map(normaliseProperty);
-    let rooms = await fetchRooms(properties.map((p) => p.id));
-
-    // Room-level filters in JS
-    if (minPrice !== undefined && minPrice !== "") {
-      const min = parseFloat(minPrice);
-      if (!isNaN(min)) rooms = rooms.filter((r) => parseFloat(r.monthlyRent) >= min);
-    }
-    if (maxPrice !== undefined && maxPrice !== "") {
-      const max = parseFloat(maxPrice);
-      if (!isNaN(max)) rooms = rooms.filter((r) => parseFloat(r.monthlyRent) <= max);
-    }
-    if (roomType)     rooms = rooms.filter((r) => r.roomType === roomType);
-    if (isAvailable !== undefined && isAvailable !== "") {
-      const avail = isAvailable === true || isAvailable === "true" || isAvailable === "1";
-      rooms = rooms.filter((r) => Boolean(r.isAvailable) === avail);
-    }
-
-    // Sort properties newest-first in JS
+    const rooms = await fetchRooms(properties.map((p) => p.id));
+    // Full inventory drives counts; filters select properties with at least one matching room.
     attachRooms(properties, rooms);
-    properties.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return properties;
   }
 

@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const occupancy = "EXISTS (SELECT 1 FROM bookings b WHERE b.roomId = rooms.id AND b.status = 'active' AND b.startDate <= CURRENT_DATE AND (b.endDate IS NULL OR b.endDate > CURRENT_DATE))";
 
 class Room {
   static async create(propertyId, roomNumber, roomType, capacity, monthlyRent, cautionDeposit, isAvailable, description, images) {
@@ -15,13 +16,14 @@ class Room {
   }
 
   static async findById(id) {
-    const [rows] = await pool.execute("SELECT * FROM rooms WHERE id = ?", [id]);
-    return rows[0];
+    const [rows] = await pool.execute("SELECT rooms.*, " + occupancy + " AS occupied FROM rooms WHERE id = ?", [id]);
+    const room = rows[0];
+    return room && {...room, isAvailable: Boolean(room.isAvailable) && !Boolean(room.occupied)};
   }
 
   static async findByPropertyId(propertyId) {
     const [rows] = await pool.execute(
-      "SELECT * FROM rooms WHERE propertyId = ? ORDER BY roomNumber ASC", [propertyId]
+      "SELECT rooms.*, " + occupancy + " AS occupied FROM rooms WHERE propertyId = ? ORDER BY roomNumber ASC", [propertyId]
     );
     return rows.map((r) => ({
       id: r.id, _id: String(r.id),
@@ -32,9 +34,9 @@ class Room {
       price: parseFloat(r.monthlyRent) || 0,
       monthlyRent: parseFloat(r.monthlyRent) || 0,
       cautionDeposit: r.cautionDeposit,
-      isAvailable: Boolean(r.isAvailable),
+      isAvailable: Boolean(r.isAvailable) && !Boolean(r.occupied),
       description: r.description || "",
-      images: (() => { try { return JSON.parse(r.images || "[]"); } catch { return []; } })(),
+      images: (() => { try { return Array.isArray(r.images) ? r.images : JSON.parse(r.images || "[]"); } catch { return []; } })(),
     }));
   }
 

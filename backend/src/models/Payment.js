@@ -31,11 +31,7 @@ class Payment {
     return rows;
   }
   static async update(id, { amount, paymentDate, paymentMethod, receiptNumber, notes }) {
-    const [result] = await pool.execute(
-      "UPDATE payments SET amount=?, paymentDate=?, paymentMethod=?, receiptNumber=?, notes=? WHERE id=?",
-      [amount, paymentDate, paymentMethod, receiptNumber || null, notes || null, id]
-    );
-    return result.affectedRows;
+    throw Object.assign(new Error("Payment records cannot be edited; use an audited correction workflow"), {statusCode: 409});
   }
   static async delete(id) {
     throw Object.assign(new Error("Payment records cannot be deleted; use an audited correction workflow"), {statusCode: 409});
