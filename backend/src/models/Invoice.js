@@ -3,9 +3,10 @@ const pool = require("../config/db");
 class Invoice {
   static async create(bookingId, landlordId, amount, dueDate) {
     const [result] = await pool.execute(
-      "INSERT INTO invoices (bookingId, landlordId, amount, dueDate) VALUES (?, ?, ?, ?)",
-      [bookingId, landlordId, amount, dueDate]
+      "INSERT INTO invoices (bookingId, landlordId, amount, dueDate) SELECT b.id,p.landlordId,?,? FROM bookings b JOIN rooms r ON r.id=b.roomId JOIN properties p ON p.id=r.propertyId WHERE b.id=? AND p.landlordId=?",
+      [amount, dueDate, bookingId, landlordId]
     );
+    if (!result.affectedRows) throw Object.assign(new Error('Booking not found'), {statusCode:404});
     return result.insertId;
   }
 
@@ -16,7 +17,7 @@ class Invoice {
 
   static async findByLandlordId(landlordId) {
     const [rows] = await pool.execute(
-      "SELECT * FROM invoices WHERE landlordId = ? ORDER BY createdAt DESC", [landlordId]
+      "SELECT f.* FROM invoices f JOIN bookings b ON b.id=f.bookingId JOIN rooms r ON r.id=b.roomId JOIN properties p ON p.id=r.propertyId WHERE f.landlordId = ? AND f.landlordId=p.landlordId ORDER BY f.createdAt DESC", [landlordId]
     );
     return rows;
   }
@@ -25,7 +26,8 @@ class Invoice {
     const [rows] = await pool.execute(
       `SELECT i.* FROM invoices i
        JOIN bookings b ON i.bookingId = b.id
-       WHERE b.guestId = ? ORDER BY i.createdAt DESC`,
+       JOIN rooms r ON r.id=b.roomId JOIN properties p ON p.id=r.propertyId
+       WHERE b.guestId = ? AND i.landlordId=p.landlordId ORDER BY i.createdAt DESC`,
       [guestId]
     );
     return rows;

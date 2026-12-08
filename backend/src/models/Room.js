@@ -55,7 +55,8 @@ class Room {
   }
 
   static async delete(id) {
-    const [result] = await pool.execute("DELETE FROM rooms WHERE id = ?", [id]);
+    const [result] = await pool.execute("DELETE FROM rooms WHERE id = ? AND NOT EXISTS (SELECT 1 FROM bookings WHERE roomId = rooms.id)", [id]);
+    if (!result.affectedRows) throw Object.assign(new Error("Rooms with booking history cannot be deleted"), {statusCode:409});
     return result.affectedRows;
   }
 

@@ -181,7 +181,8 @@ class Property {
   }
 
   static async delete(id) {
-    const [result] = await pool.execute("DELETE FROM properties WHERE id = ?", [id]);
+    const [result] = await pool.execute("DELETE FROM properties WHERE id = ? AND NOT EXISTS (SELECT 1 FROM rooms WHERE propertyId = properties.id)", [id]);
+    if (!result.affectedRows) throw Object.assign(new Error("Remove unbooked rooms before deleting a property"), {statusCode:409});
     return result.affectedRows;
   }
 

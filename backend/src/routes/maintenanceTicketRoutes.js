@@ -13,7 +13,7 @@ const router = express.Router();
 router.post("/",            protect, authorize("tenant","admin"), tenantRoom, createTicket);
 router.get("/user",         protect, authorize("tenant","admin"),             getTicketsByUser);
 router.get("/landlord",     protect, authorize("landlord","admin"),           getTicketsByLandlord);
-router.get("/room/:roomId", protect, authorize("tenant","landlord","admin"), access("room", "roomId", "owner"), getTicketsByRoom);
+router.get("/room/:roomId", protect, authorize("landlord","admin"), access("room", "roomId", "owner"), getTicketsByRoom);
 router.get("/:id",          protect, authorize("tenant","landlord","admin"), access("ticket"), getTicketById);
 router.put("/:id",          protect, authorize("tenant","landlord","admin"), access("ticket"), updateTicket);
 router.delete("/:id",       protect, authorize("tenant","admin"), access("ticket", "id", "guest"), deleteTicket);

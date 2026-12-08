@@ -16,26 +16,37 @@ const PropertiesPage = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
+  const [page, setPage] = useState(0);
+  const pageSize = 24;
+  const [hasNext, setHasNext] = useState(false);
+  const [error, setError] = useState(false);
   const { isAuthenticated, user } = useAuth();
 
   const cities = ["Douala", "Yaounde", "Buea", "Limbe", "Kribi", "Bamenda"];
 
   useEffect(() => {
-    const fetchProperties = async () => {
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
+    const timer = window.setTimeout(async () => {
       try {
-        const params: Record<string, string> = {};
+        // Fetch one extra row to determine whether another page exists.
+        const params: Record<string, string> = { limit: String(pageSize + 1), offset: String(page * pageSize) };
         if (search) params.search = search;
         if (selectedCity) params.city = selectedCity;
         const { data } = await propertiesAPI.getAll(params);
-        setProperties(Array.isArray(data) ? data : data.properties || []);
+        if (cancelled) return;
+        const rows: Property[] = Array.isArray(data) ? data : data.properties || [];
+        setHasNext(rows.length > pageSize);
+        setProperties(rows.slice(0, pageSize));
       } catch {
-        setProperties([]);
+        if (!cancelled) { setProperties([]); setHasNext(false); setError(true); }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    };
-    fetchProperties();
-  }, [search, selectedCity]);
+    }, 300);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [search, selectedCity, page]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -55,7 +66,7 @@ const PropertiesPage = () => {
                 className="pl-10"
                 placeholder="Search by title, location..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setPage(0); setSearch(e.target.value); }}
               />
             </div>
             <Button variant="outline" className="gap-2">
@@ -68,7 +79,7 @@ const PropertiesPage = () => {
             <Badge
               variant={selectedCity === "" ? "default" : "secondary"}
               className="cursor-pointer"
-              onClick={() => setSelectedCity("")}
+              onClick={() => { setPage(0); setSelectedCity(""); }}
             >
               All Cities
             </Badge>
@@ -77,7 +88,7 @@ const PropertiesPage = () => {
                 key={city}
                 variant={selectedCity === city ? "default" : "secondary"}
                 className="cursor-pointer"
-                onClick={() => setSelectedCity(city)}
+                onClick={() => { setPage(0); setSelectedCity(city); }}
               >
                 {city}
               </Badge>
@@ -130,12 +141,17 @@ const PropertiesPage = () => {
             </div>
           ) : (
             <div className="text-center py-20">
-              <p className="text-lg font-medium text-foreground">No properties found</p>
+              <p className="text-lg font-medium text-foreground">{error ? 'Could not load properties' : 'No properties found'}</p>
               <p className="mt-2 text-sm text-muted-foreground">
                 Try adjusting your search or check back later for new listings.
               </p>
             </div>
           )}
+          <div className="mt-6 flex items-center justify-center gap-4">
+            <Button variant="outline" disabled={loading || page === 0} onClick={() => setPage(p => Math.max(0,p-1))}>Previous</Button>
+            <span className="text-sm">Page {page + 1}</span>
+            <Button variant="outline" disabled={loading || !hasNext} onClick={() => setPage(p => p+1)}>Next</Button>
+          </div>
         </div>
       </section>
 
