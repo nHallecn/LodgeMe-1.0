@@ -45,6 +45,6 @@ exports.deleteInvoice = async (req, res, next) => {
   try {
     const affectedRows = await InvoiceService.deleteInvoice(req.params.id);
     if (affectedRows === 0) return res.status(404).json({ message: "Invoice not found" });
-    res.status(200).json({ message: "Invoice deleted successfully" });
+    res.status(200).json({ message: "Invoice cancelled successfully" });
   } catch (error) { next(error); }
 };

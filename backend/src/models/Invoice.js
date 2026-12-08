@@ -40,9 +40,9 @@ class Invoice {
   }
 
   static async delete(id) {
-    const [result] = await pool.execute("DELETE FROM invoices WHERE id = ?", [id]);
+    const [result] = await pool.execute("UPDATE invoices SET status = 'cancelled', paidDate = NULL WHERE id = ? AND status IN ('pending','overdue')", [id]);
+    if (!result.affectedRows) throw Object.assign(new Error("Only unpaid invoices may be cancelled"), {statusCode: 409});
     return result.affectedRows;
   }
 }
-
 module.exports = Invoice;

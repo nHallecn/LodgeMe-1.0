@@ -45,6 +45,6 @@ exports.deleteBooking = async (req, res, next) => {
   try {
     const affectedRows = await BookingService.deleteBooking(req.params.id);
     if (affectedRows === 0) return res.status(404).json({ message: "Booking not found" });
-    res.status(200).json({ message: "Booking deleted successfully" });
+    res.status(200).json({ message: "Booking cancelled successfully" });
   } catch (error) { next(error); }
 };

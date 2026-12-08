@@ -38,8 +38,7 @@ class Payment {
     return result.affectedRows;
   }
   static async delete(id) {
-    const [result] = await pool.execute("DELETE FROM payments WHERE id=?", [id]);
-    return result.affectedRows;
+    throw Object.assign(new Error("Payment records cannot be deleted; use an audited correction workflow"), {statusCode: 409});
   }
 }
 module.exports = Payment;
