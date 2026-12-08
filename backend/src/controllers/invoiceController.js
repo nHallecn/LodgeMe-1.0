@@ -2,7 +2,7 @@ const InvoiceService = require("../services/InvoiceService");
 
 exports.createInvoice = async (req, res, next) => {
   try {
-    const landlordId = req.user.id;
+    const landlordId = req.resourceOwner;
     const { bookingId, amount, dueDate } = req.body;
     const invoiceId = await InvoiceService.createInvoice(bookingId, landlordId, amount, dueDate);
     res.status(201).json({ message: "Invoice created successfully", invoiceId });
@@ -45,6 +45,6 @@ exports.deleteInvoice = async (req, res, next) => {
   try {
     const affectedRows = await InvoiceService.deleteInvoice(req.params.id);
     if (affectedRows === 0) return res.status(404).json({ message: "Invoice not found" });
-    res.status(200).json({ message: "Invoice deleted successfully" });
+    res.status(200).json({ message: "Invoice cancelled successfully" });
   } catch (error) { next(error); }
 };

@@ -3,7 +3,6 @@
 LodgeMe is a modern, high-end rental marketplace designed specifically for the Cameroonian market. It addresses key challenges like "fake agent" scams and manual bookkeeping, providing a transparent and efficient platform for both landlords and tenants.
 
 ## 🌟 Key Features
-okay
 ### For Tenants
 
 * **Advanced Property Search:** Find rentals by city, neighborhood,price range, and room type.
@@ -24,7 +23,7 @@ okay
 
 ## 🛠️ Tech Stack
 
-* **Frontend:** [Next.js](https://nextjs.org/) (App Router), [Tailwind CSS](https://tailwindcss.com/), [Leaflet.js](https://leafletjs.com/), [React Icons](https://react-icons.github.io/react-icons/)
+* **Frontend:** [React](https://react.dev/) with [Vite](https://vite.dev/) and React Router, [Tailwind CSS](https://tailwindcss.com/), [Leaflet.js](https://leafletjs.com/), [React Icons](https://react-icons.github.io/react-icons/)
 * **Backend:** [Node.js](https://nodejs.org/), [Express](https://expressjs.com/), [MySQL](https://www.mysql.com/)
 * **Authentication:** JSON Web Tokens (JWT)
 * **Database:** MySQL with `mysql2` driver
@@ -33,21 +32,21 @@ okay
 
 ### Prerequisites
 
-* Node.js (v18 or higher)
+* Node.js (v22 or higher recommended)
 * npm or pnpm
-* MySQL Server
+* MySQL Server 8.0.16 or higher
 
 ### 1\. Clone the Repository
 
 ```bash
 git clone https://github.com/nHallecn/LodgeMe-1.0
-cd lodgeme-project
+cd LodgeMe-1.0
 ```
 
 ### 2\. Database Setup
 
-1. Create a MySQL database named `lodgeme\_db`.
-2. Run the provided SQL script (`backend/LodgeMe\_Complete\_Database\_Setup.sql`) to create the necessary tables and structure.
+1. Create a MySQL database named `lodgeme_db`.
+2. Run the provided SQL script (`lodgeme_complete_db_setup.sql`) to create the necessary tables and structure.
 
 ### 3\. Backend Setup
 
@@ -67,11 +66,12 @@ cd lodgeme-project
 
 ```env
    PORT=5000
-   DB\_HOST=localhost
-   DB\_USER=your\_mysql\_user
-   DB\_PASSWORD=your\_mysql\_password
-   DB\_NAME=lodgeme\_db
-   JWT\_SECRET=your\_very\_strong\_jwt\_secret
+   DB_HOST=localhost
+   DB_USER=your_mysql_user
+   DB_PASSWORD=your_mysql_password
+   DB_NAME=lodgeme_db
+   JWT_SECRET=your_very_strong_jwt_secret
+   CORS_ORIGINS=http://localhost:5173
    ```
 
 4. Start the backend server:
@@ -97,7 +97,7 @@ cd lodgeme-project
 3. Create a `.env.local` file and configure your environment variables:
 
 ```env
-   NEXT\_PUBLIC\_API\_BASE\_URL=http://localhost:5000/api
+   VITE_API_BASE_URL=http://localhost:5000/api
    ```
 
 4. Place your static assets (images, icons) in the `public/` directory as described in the project documentation.
@@ -121,16 +121,20 @@ lodgeme-project/
 │   │   ├── services/       # Business logic
 │   │   └── utils/          # Utility functions
 │   └── server.js           # Entry point
-└── frontend/               # Next.js Application
+└── frontend/               # React/Vite application
     ├── public/             # Static assets (images, icons)
     ├── src/
-    │   ├── app/            # Next.js App Router (pages, layouts)
+    │   ├── pages/          # React Router pages
     │   ├── components/     # Reusable UI components
     │   ├── context/        # Global state (AuthContext)
     │   ├── lib/            # API client (Axios)
     │   └── styles/         # Global CSS and Tailwind config
-    └── next.config.js      # Next.js configuration
+    └── vite.config.ts      # Vite configuration
 ```
+
+## Security and deployment
+
+See [audit remediation and migration instructions](docs/AUDIT_REMEDIATION.md). Run `cd backend && npm test` for backend regression tests. For an existing database, follow the migration instructions instead of rerunning the fresh setup script.
 
 ## 📝 License
 

@@ -69,7 +69,7 @@ export const invoicesAPI = {
   create:        (data: Record<string, unknown>) => api.post("/invoices", data),
   getByLandlord: () => api.get("/invoices/landlord"),
   getById:       (id: string) => api.get(`/invoices/${id}`),
-  updateStatus:  (id: string, status: string) => api.patch(`/invoices/${id}/status`, { status }),
+  updateStatus:  (id: string, status: string, paidDate?: string) => api.patch(`/invoices/${id}/status`, { status, paidDate }),
 };
 
 export const maintenanceAPI = {
