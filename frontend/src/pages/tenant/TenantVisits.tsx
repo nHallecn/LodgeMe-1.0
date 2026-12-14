@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Users, Loader2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+
 
 const statusColor: Record<string, string> = {
   pending:  "secondary",
@@ -13,7 +13,7 @@ const statusColor: Record<string, string> = {
 };
 
 const TenantVisits = () => {
-  const { toast } = useToast();
+
   const [visits,  setVisits]  = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -26,16 +26,6 @@ const TenantVisits = () => {
 
   useEffect(() => { load(); }, []);
 
-  const handleCancel = async (id: string) => {
-    if (!window.confirm("Cancel this visit request?")) return;
-    try {
-      await visitsAPI.updateStatus(id, "rejected");
-      toast({ title: "Visit request cancelled" });
-      load();
-    } catch {
-      toast({ title: "Failed to cancel", variant: "destructive" });
-    }
-  };
 
   return (
     <DashboardLayout title="Visit Requests" subtitle="Track your property visit requests">
@@ -60,16 +50,12 @@ const TenantVisits = () => {
                     {String(v.requestedDate || "").split("T")[0]}
                     {v.requestedTime ? ` at ${String(v.requestedTime)}` : ""}
                   </p>
-                  {v.notes && <p className="text-sm text-muted-foreground mt-1">{String(v.notes)}</p>}
+                  {Boolean(v.notes) && <p className="text-sm text-muted-foreground mt-1">{String(v.notes)}</p>}
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge variant={statusColor[String(v.status)] as "default" | "secondary" | "destructive" | "outline"}>
                     {String(v.status)}
                   </Badge>
-                      className="text-xs text-destructive hover:underline">
-                      Cancel
-                    </button>
-                  )}
                 </div>
               </CardContent>
             </Card>

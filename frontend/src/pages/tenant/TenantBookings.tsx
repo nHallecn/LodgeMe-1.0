@@ -66,7 +66,7 @@ const TenantBookings = () => {
                   <Badge variant={statusVariant[status] ?? "outline"} className="capitalize">
                     {status}
                   </Badge>
-                  {status==="pending"&&<button disabled={Boolean(busy)} onClick={()=>cancel(id)} className="text-sm underline text-destructive">Withdraw</button>
+                  {status==="pending"&&<button disabled={Boolean(busy)} onClick={()=>cancel(id)} className="text-sm underline text-destructive">Withdraw</button>}
                 </CardContent>
               </Card>
             );
