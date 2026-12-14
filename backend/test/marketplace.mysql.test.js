@@ -15,7 +15,7 @@ test("marketplace MySQL integration", {skip:process.env.RUN_MYSQL_INTEGRATION!==
   const a=await Room.create(property,"A","studio",2,50000,10000,true,null,[]);
   await Room.create(property,"B","apartment",4,90000,0,true,null,[]);
   assert.equal((await Property.findAll({search:suffix,minPrice:"40000",maxPrice:"60000",capacity:"4"})).length,0,"all filters must match one room");
-  const matches=await Property.findAll({search:suffix,maxPrice:"60000",capacity:"2",roomType:"studio"});
+  const matches=await Property.findAll({search:suffix,maxPrice:"60000",capacity:"2",roomType:"studio",view:"card"});
   assert.equal(matches.length,1);
   assert.deepEqual(matches[0].matchingRooms.map(r=>r.id),[a]);
   const booking=await Booking.create(guest,a,"2090-01-01","2090-02-01");

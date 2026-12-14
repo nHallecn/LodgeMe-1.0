@@ -71,13 +71,13 @@ function attachRooms(properties, rooms) {
   return properties;
 }
 
-async function fetchRooms(propertyIds) {
+async function fetchRooms(propertyIds, compact = false) {
   if (!propertyIds.length) return [];
   const placeholders = propertyIds.map(() => "?").join(",");
   // NO ORDER BY — sort happens in JS via attachRooms
   const [rows] = await pool.execute(
     `SELECT id, propertyId, roomNumber, roomType, capacity, monthlyRent,
-            cautionDeposit, isAvailable, description, images,
+            cautionDeposit, isAvailable, ${compact ? "NULL AS description, NULL AS images" : "description, images"},
             EXISTS (SELECT 1 FROM bookings b WHERE b.roomId = rooms.id AND b.status = 'active' AND b.startDate <= CURRENT_DATE AND (b.endDate IS NULL OR b.endDate > CURRENT_DATE)) AS occupied
      FROM rooms WHERE propertyId IN (${placeholders})`,
     propertyIds
@@ -131,12 +131,12 @@ class Property {
   static async findAll({
     city, neighborhood, search,
     minPrice, maxPrice, roomType, isAvailable,
-    limit, offset, startDate, endDate, capacity,
+    limit, offset, startDate, endDate, capacity, view,
   } = {}) {
-    // No JOIN, no ORDER BY in SQL — both done in JS
+    const compact = view === "card";
     let query = `
       SELECT id, landlordId, name, city, neighborhood,
-             description, totalRooms, occupiedRooms, amenities, images,
+             ${compact ? "NULL AS description, totalRooms, occupiedRooms, NULL AS amenities, IF(images IS NULL OR JSON_LENGTH(images)=0, JSON_ARRAY(), JSON_ARRAY(JSON_UNQUOTE(JSON_EXTRACT(images, '$[0]')))) AS images" : "description, totalRooms, occupiedRooms, amenities, images"},
              createdAt, updatedAt
       FROM properties WHERE 1=1
     `;
@@ -167,7 +167,7 @@ class Property {
     if (!propRows.length) return [];
 
     const properties = propRows.map(normaliseProperty);
-    const rooms = await fetchRooms(properties.map((p) => p.id));
+    const rooms = await fetchRooms(properties.map((p) => p.id), compact);
     // Full inventory drives counts; filters select properties with at least one matching room.
     attachRooms(properties, rooms);
     if (roomWhere.length) {

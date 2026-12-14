@@ -14,7 +14,7 @@ const cities = ["Yaounde", "Douala", "Buea", "Limbe", "Kribi", "Bamenda"];
 export default function Index() {
  const [where,setWhere]=useState("");
  const navigate=useNavigate();
- const {data: listings=[],isLoading,isError,refetch}=useQuery({queryKey:["featured-rentals"],queryFn:async()=>{ const {data}=await propertiesAPI.getAll({limit:"6"}); return (Array.isArray(data)?data:data.properties||[]) as Property[]; },staleTime:60000});
+ const {data: listings=[],isLoading,isError,refetch}=useQuery({queryKey:["featured-rentals"],queryFn:async()=>{ const {data}=await propertiesAPI.getAll({limit:"6",view:"card"}); return (Array.isArray(data)?data:data.properties||[]) as Property[]; },staleTime:60000});
  return <div className="min-h-screen bg-[#f9f8f4] text-slate-900"><Navbar/>
  <main>
   <section className="container mx-auto px-4 pt-6 md:pt-10">

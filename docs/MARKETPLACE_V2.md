@@ -2,7 +2,7 @@
 This release is built on the audit-hardening branch, not a redesign of a third-party product. Monthly rentals and property viewings remain the primary use case. No schema migration is added by this feature branch beyond audit PR #17.
 
 ## Shipped
-- Search URL holds city, text, room type, rent range, capacity and rental dates; predicates apply to the same room before paging. Results show the lowest matching monthly price. Date intervals use the same half-open overlap as booking activation.
+- Search URL holds city, text, room type, rent range, capacity and rental dates; predicates apply to the same room before paging. Results show the lowest matching monthly price. Public listing cards request compact payloads with only the first property photo and no room photos. Date intervals use the same half-open overlap as booking activation.
 - Public room availability is a point-in-time check, not a guarantee. The existing locked booking transaction still decides whether a request can be accepted. Repeated identical pending requests return the existing ID.
 - Device-local shortlist (up to 100 IDs), photo viewer, rent/deposit estimate, role-based dashboard screens, and return-to-listing login.
 - Property-scoped reviews: only tenants with completed rentals can publish; aggregate and recent review list exclude reviewers without such a rental. No identity details are returned publicly. The DB unique property/user key prevents duplicate reviews.

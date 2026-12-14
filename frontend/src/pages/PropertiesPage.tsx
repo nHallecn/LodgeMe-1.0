@@ -19,7 +19,7 @@ export default function PropertiesPage(){
  const [validation,setValidation]=useState("");
  const page=Math.max(0,Math.min(10000,Number.parseInt(url.get("page")||"0",10)||0));
  const keys=["search","city","roomType","minPrice","maxPrice","capacity","startDate","endDate","isAvailable"];
- const params:Record<string,string>={limit:String(pageSize+1),offset:String(page*pageSize)};
+ const params:Record<string,string>={limit:String(pageSize+1),offset:String(page*pageSize),view:"card"};
  keys.forEach(key=>{const v=url.get(key);if(v)params[key]=v;});
  const {data:rows=[],isFetching,isError,refetch}=useQuery({queryKey:["rentals",params],queryFn:async()=>{const {data}=await propertiesAPI.getAll(params);return (Array.isArray(data)?data:data.properties||[]) as Property[];}});
  const update=(key:string,value:string)=>setDraft(p=>({...p,[key]:value}));
