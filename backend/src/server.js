@@ -11,6 +11,7 @@ const paymentRoutes            = require("./routes/paymentRoutes");
 const invoiceRoutes            = require("./routes/invoiceRoutes");
 const maintenanceTicketRoutes  = require("./routes/maintenanceTicketRoutes");
 const visitRequestRoutes       = require("./routes/visitRequestRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
 const errorHandler             = require("./utils/errorHandler");
 
 const app = express();
@@ -39,6 +40,7 @@ app.use("/api/payments",            paymentRoutes);
 app.use("/api/invoices",            invoiceRoutes);
 app.use("/api/maintenance-tickets", maintenanceTicketRoutes);
 app.use("/api/visits",              visitRequestRoutes);
+app.use("/api/reviews", reviewRoutes);
 
 
 app.use(errorHandler);

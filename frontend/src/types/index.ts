@@ -22,6 +22,8 @@ export interface Property {
   landlord: string | User;
   rooms: Room[];
   matchingRooms?: Room[];
+  reviewCount?: number;
+  averageRating?: number | null;
   images: string[];
   amenities: string[];
   totalRooms?: number;        // ← added: raw DB field

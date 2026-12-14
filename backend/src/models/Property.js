@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const Review = require("./Review");
 const { discoveryFilters } = require("../utils/discovery");
 
 function safeJson(val, fallback) {
@@ -84,6 +85,16 @@ async function fetchRooms(propertyIds) {
   return rows;
 }
 
+async function attachRatings(properties) {
+  const ratings = await Review.summaries(properties.map(p=>p.id));
+  const map = new Map(ratings.map(r=>[String(r.propertyId),r]));
+  for (const property of properties) {
+    const rating=map.get(String(property.id));
+    property.reviewCount=Number(rating?.reviewCount||0);
+    property.averageRating=rating?Number(rating.averageRating):null;
+  }
+}
+
 class Property {
   static async create(landlordId, name, city, neighborhood, latitude, longitude, description, totalRooms, amenities, images = []) {
     const [result] = await pool.execute(
@@ -113,6 +124,7 @@ class Property {
     const prop = normaliseProperty(rows[0]);
     const rooms = await fetchRooms([prop.id]);
     attachRooms([prop], rooms);
+    await attachRatings([prop]);
     return prop;
   }
 
@@ -164,6 +176,7 @@ class Property {
       const matched = new Set(matches.map(r => String(r.id)));
       for (const property of properties) property.matchingRooms = property.rooms.filter(r => matched.has(String(r.id)));
     }
+    await attachRatings(properties);
     return properties;
   }
 

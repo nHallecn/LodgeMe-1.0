@@ -91,3 +91,5 @@ export const visitsAPI = {
   getById:       (id: string) => api.get(`/visits/${id}`),
   updateStatus:  (id: string, status: string) => api.patch(`/visits/${id}/status`, { status }),
 };
+
+export const reviewsAPI = { list: (id:string)=>api.get("/reviews/"+id), create:(id:string,rating:number,comment:string)=>api.post("/reviews/"+id,{rating,comment}) };
