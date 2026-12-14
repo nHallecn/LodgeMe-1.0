@@ -32,6 +32,8 @@ jobs:
           DB_USER: root
           DB_PASSWORD: integration-only
           DB_NAME: lodgeme_db
+          DB_SSL_CA_FILE: /tmp/lodgeme-mysql-ca.pem
         run: |
           docker exec -i ${{ job.services.mysql.id }} mysql -uroot -pintegration-only < ../lodgeme_complete_db_setup.sql
+          docker cp ${{ job.services.mysql.id }}:/var/lib/mysql/ca.pem /tmp/lodgeme-mysql-ca.pem
           node --test test/marketplace.mysql.test.js
