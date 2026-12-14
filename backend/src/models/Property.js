@@ -1,4 +1,6 @@
 const pool = require("../config/db");
+const Review = require("./Review");
+const { discoveryFilters } = require("../utils/discovery");
 
 function safeJson(val, fallback) {
   if (!val) return fallback;
@@ -43,6 +45,7 @@ function normaliseRoom(row) {
     cautionDeposit: row.cautionDeposit,
     isAvailable:    Boolean(row.isAvailable) && !Boolean(row.occupied),
     occupied:       Boolean(row.occupied),
+    acceptingBookings: Boolean(row.isAvailable),
     description:    row.description || "",
     images:         safeJson(row.images, []),
   };
@@ -68,18 +71,28 @@ function attachRooms(properties, rooms) {
   return properties;
 }
 
-async function fetchRooms(propertyIds) {
+async function fetchRooms(propertyIds, compact = false) {
   if (!propertyIds.length) return [];
   const placeholders = propertyIds.map(() => "?").join(",");
   // NO ORDER BY — sort happens in JS via attachRooms
   const [rows] = await pool.execute(
     `SELECT id, propertyId, roomNumber, roomType, capacity, monthlyRent,
-            cautionDeposit, isAvailable, description, images,
+            cautionDeposit, isAvailable, ${compact ? "NULL AS description, NULL AS images" : "description, images"},
             EXISTS (SELECT 1 FROM bookings b WHERE b.roomId = rooms.id AND b.status = 'active' AND b.startDate <= CURRENT_DATE AND (b.endDate IS NULL OR b.endDate > CURRENT_DATE)) AS occupied
      FROM rooms WHERE propertyId IN (${placeholders})`,
     propertyIds
   );
   return rows;
+}
+
+async function attachRatings(properties) {
+  const ratings = await Review.summaries(properties.map(p=>p.id));
+  const map = new Map(ratings.map(r=>[String(r.propertyId),r]));
+  for (const property of properties) {
+    const rating=map.get(String(property.id));
+    property.reviewCount=Number(rating?.reviewCount||0);
+    property.averageRating=rating?Number(rating.averageRating):null;
+  }
 }
 
 class Property {
@@ -111,18 +124,19 @@ class Property {
     const prop = normaliseProperty(rows[0]);
     const rooms = await fetchRooms([prop.id]);
     attachRooms([prop], rooms);
+    await attachRatings([prop]);
     return prop;
   }
 
   static async findAll({
     city, neighborhood, search,
     minPrice, maxPrice, roomType, isAvailable,
-    limit, offset,
+    limit, offset, startDate, endDate, capacity, view,
   } = {}) {
-    // No JOIN, no ORDER BY in SQL — both done in JS
+    const compact = view === "card";
     let query = `
       SELECT id, landlordId, name, city, neighborhood,
-             description, totalRooms, occupiedRooms, amenities, images,
+             ${compact ? "NULL AS description, totalRooms, occupiedRooms, NULL AS amenities, IF(images IS NULL OR JSON_LENGTH(images)=0, JSON_ARRAY(), JSON_ARRAY(JSON_UNQUOTE(JSON_EXTRACT(images, '$[0]')))) AS images" : "description, totalRooms, occupiedRooms, amenities, images"},
              createdAt, updatedAt
       FROM properties WHERE 1=1
     `;
@@ -136,16 +150,11 @@ class Property {
       params.push(like, like, like);
     }
 
-    // Apply room predicates before paging, using bound values only.
-    const roomWhere = [];
-    if (minPrice !== undefined && minPrice !== "") { const n = Number(minPrice); if (Number.isFinite(n) && n >= 0) { roomWhere.push("r.monthlyRent >= ?"); params.push(n); } }
-    if (maxPrice !== undefined && maxPrice !== "") { const n = Number(maxPrice); if (Number.isFinite(n) && n >= 0) { roomWhere.push("r.monthlyRent <= ?"); params.push(n); } }
-    if (roomType) { roomWhere.push("r.roomType = ?"); params.push(String(roomType)); }
-    if (isAvailable !== undefined && isAvailable !== "") {
-      const avail = isAvailable === true || isAvailable === "true" || isAvailable === "1";
-      roomWhere.push((avail ? "" : "NOT ") + "(r.isAvailable = TRUE AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.roomId = r.id AND b.status = 'active' AND b.startDate <= CURRENT_DATE AND (b.endDate IS NULL OR b.endDate > CURRENT_DATE)))");
+    const { clauses: roomWhere, params: roomParams } = discoveryFilters({ minPrice, maxPrice, roomType, isAvailable, startDate, endDate, capacity });
+    if (roomWhere.length) {
+      query += " AND EXISTS (SELECT 1 FROM rooms r WHERE r.propertyId = properties.id AND " + roomWhere.join(" AND ") + ")";
+      params.push(...roomParams);
     }
-    if (roomWhere.length) query += " AND EXISTS (SELECT 1 FROM rooms r WHERE r.propertyId = properties.id AND " + roomWhere.join(" AND ") + ")";
     const pageSize = Number(limit ?? 50);
     const pageOffset = Number(offset ?? 0);
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100 || !Number.isSafeInteger(pageOffset) || pageOffset < 0) {
@@ -158,9 +167,16 @@ class Property {
     if (!propRows.length) return [];
 
     const properties = propRows.map(normaliseProperty);
-    const rooms = await fetchRooms(properties.map((p) => p.id));
+    const rooms = await fetchRooms(properties.map((p) => p.id), compact);
     // Full inventory drives counts; filters select properties with at least one matching room.
     attachRooms(properties, rooms);
+    if (roomWhere.length) {
+      const ids = properties.map(p => p.id);
+      const [matches] = await pool.execute("SELECT r.id, r.propertyId FROM rooms r WHERE r.propertyId IN (" + ids.map(() => "?").join(",") + ") AND " + roomWhere.join(" AND "), [...ids, ...roomParams]);
+      const matched = new Set(matches.map(r => String(r.id)));
+      for (const property of properties) property.matchingRooms = property.rooms.filter(r => matched.has(String(r.id)));
+    }
+    await attachRatings(properties);
     return properties;
   }
 

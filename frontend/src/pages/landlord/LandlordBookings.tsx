@@ -12,6 +12,8 @@ interface Booking {
   _id?: string;
   guestId: number;
   roomId: number;
+  roomNumber?: string;
+  propertyName?: string;
   startDate: string;
   endDate?: string;
   status: string;
@@ -53,8 +55,9 @@ const LandlordBookings = () => {
         prev.map((b) => (String(b.id) === id || b._id === id ? { ...b, status } : b))
       );
       toast({ title: `Booking ${status}` });
-    } catch {
-      toast({ title: "Failed to update booking", variant: "destructive" });
+    } catch (error) {
+      const err=error as {response?:{data?:{message?:string}}};
+      toast({ title: "Failed to update booking", description:err.response?.data?.message, variant: "destructive" });
     } finally {
       setUpdating(null);
     }
@@ -81,10 +84,11 @@ const LandlordBookings = () => {
             <Badge className={statusColors[b.status] || ""}>{b.status}</Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            Room {b.roomId} · Guest #{b.guestId} · Move-in: {new Date(b.startDate).toLocaleDateString()}
+            {b.propertyName || "Property"} · Room {b.roomNumber || b.roomId} · Guest #{b.guestId} · Move-in: {new Date(b.startDate).toLocaleDateString()}
             {b.endDate ? ` · Move-out: ${new Date(b.endDate).toLocaleDateString()}` : " · Open-ended"}
           </p>
         </div>
+        {b.status === "active" && <div className="flex flex-wrap gap-2 ml-4"><Button size="sm" variant="outline" disabled={updating===id || String(b.startDate).slice(0,10)>new Date().toISOString().slice(0,10)} onClick={()=>{if(window.confirm("Mark this rental as completed? It will no longer block room availability."))handleStatus(id,"completed");}}>Complete rental</Button><Button size="sm" variant="outline" disabled={updating===id} onClick={()=>{if(window.confirm("Cancel this active rental? Existing financial records will be retained."))handleStatus(id,"cancelled");}}>Cancel rental</Button></div>}
         {b.status === "pending" && (
           <div className="flex gap-2 ml-4">
             <Button

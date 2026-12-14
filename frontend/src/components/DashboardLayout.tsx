@@ -24,6 +24,7 @@ const DashboardLayout = ({ children, title, subtitle }: DashboardLayoutProps) =>
     { to: "/landlord/bookings",    icon: ClipboardList,   label: "Bookings" },
     { to: "/landlord/payments",    icon: CreditCard,      label: "Payments" },
     { to: "/landlord/invoices",    icon: FileText,        label: "Invoices" },
+    { to: "/landlord/visits", icon: Calendar, label: "Property viewings" },
     { to: "/landlord/maintenance", icon: Wrench,          label: "Maintenance" },
   ];
 
@@ -84,7 +85,7 @@ const DashboardLayout = ({ children, title, subtitle }: DashboardLayoutProps) =>
         </div>
       </aside>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-between border-b border-border bg-card px-6 lg:hidden">
           <Link to="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">

@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useState, useContext, ReactNode, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useLocation } from "react-router-dom";
 import type { User, UserRole } from "@/types";
 
 interface AuthContextType {
@@ -15,6 +16,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const navigate = useNavigate();
+  const location=useLocation();
+  const queryClient=useQueryClient();
 
   const [token, setToken] = useState<string | null>(() => {
     if (typeof window !== "undefined") return localStorage.getItem("token");
@@ -24,12 +27,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("user");
-      return stored ? JSON.parse(stored) : null;
+      try { return stored ? JSON.parse(stored) : null; } catch { return null; }
     }
     return null;
   });
 
   const login = useCallback((newToken: string, userData: User) => {
+    queryClient.clear();
     localStorage.setItem("token", newToken);
     localStorage.setItem("user", JSON.stringify(userData));
     setToken(newToken);
@@ -40,16 +44,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       tenant: "/tenant/dashboard",
       admin: "/admin/dashboard",
     };
-    navigate(dashboardRoutes[userData.role] || "/");
-  }, [navigate]);
+    const destination = new URLSearchParams(location.search).get("returnTo");
+    // Only permit internal public property paths, never external redirects.
+    if (destination && /^\/properties(?:\/[^/?#]+)?(?:\?[^#]*)?$/.test(destination) && !destination.includes("\\")) navigate(destination);
+    else navigate(dashboardRoutes[userData.role] || "/");
+  }, [navigate,location.search,queryClient]);
 
   const logout = useCallback(() => {
+    queryClient.clear();
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setToken(null);
     setUser(null);
     navigate("/login");
-  }, [navigate]);
+  }, [navigate,queryClient]);
 
   return (
     <AuthContext.Provider value={{ user, token, login, logout, isAuthenticated: Boolean(token && user) }}>

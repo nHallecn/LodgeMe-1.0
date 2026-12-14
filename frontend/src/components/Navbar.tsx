@@ -24,7 +24,8 @@ const Navbar = () => {
         {/* Desktop nav */}
         <div className="hidden items-center gap-1 md:flex">
           <NavItem to="/" label="Home" active={location.pathname === "/"} />
-          <NavItem to="/properties" label="Properties" active={location.pathname.startsWith("/properties")} />
+          <NavItem to="/properties" label="Explore" active={location.pathname.startsWith("/properties")} />
+          <NavItem to="/saved" label="Saved" active={location.pathname === "/saved"} />
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
@@ -59,7 +60,7 @@ const Navbar = () => {
         </div>
 
         {/* Mobile toggle */}
-        <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(!mobileOpen)}>
+        <Button variant="ghost" size="icon" className="md:hidden" aria-label="Toggle navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}>
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
       </div>
@@ -70,6 +71,7 @@ const Navbar = () => {
           <div className="flex flex-col gap-2">
             <Link to="/" className="rounded-md px-3 py-2 text-sm font-medium hover:bg-secondary" onClick={() => setMobileOpen(false)}>Home</Link>
             <Link to="/properties" className="rounded-md px-3 py-2 text-sm font-medium hover:bg-secondary" onClick={() => setMobileOpen(false)}>Properties</Link>
+            <Link to="/saved" className="rounded-md px-3 py-2 text-sm font-medium hover:bg-secondary" onClick={() => setMobileOpen(false)}>Saved properties</Link>
             {isAuthenticated ? (
               <>
                 <Link to={dashboardPath} className="rounded-md px-3 py-2 text-sm font-medium hover:bg-secondary" onClick={() => setMobileOpen(false)}>Dashboard</Link>

@@ -17,15 +17,19 @@ const TenantBookings = () => {
   const [bookings, setBookings] = useState<Record<string, unknown>[]>([]);
   const [loading,  setLoading]  = useState(true);
 
+  const [busy,setBusy]=useState("");
+  const [error,setError]=useState("");
+  async function cancel(id:string){if(!window.confirm("Withdraw this pending booking request?"))return;setBusy(id);setError("");try{await bookingsAPI.delete(id);setBookings(prev=>prev.map(b=>String(b.id??b._id)===id?{...b,status:"cancelled"}:b));}catch{setError("Could not cancel the request. Refresh and try again.");}finally{setBusy("");}}
   useEffect(() => {
     bookingsAPI.getByGuest()
       .then(({ data }) => setBookings(Array.isArray(data) ? data : data.bookings || []))
-      .catch(() => setBookings([]))
+      .catch(() => setError("Could not load bookings. Refresh to try again."))
       .finally(() => setLoading(false));
   }, []);
 
   return (
     <DashboardLayout title="My Bookings" subtitle="View and manage your room bookings">
+      {error && <p role="alert" className="mb-4 text-destructive">{error}</p>}
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -54,7 +58,7 @@ const TenantBookings = () => {
                 <CardContent className="flex items-center justify-between p-5">
                   <div>
                     <p className="font-semibold">Booking #{id}</p>
-                    <p className="text-sm text-muted-foreground mt-1">Room #{roomId}</p>
+                    <p className="text-sm text-muted-foreground mt-1">{String(b.propertyName || "Property")} · Room {String(b.roomNumber || roomId)}</p>
                     <p className="text-sm text-muted-foreground">
                       {startDate || "—"}{endDate && endDate !== "undefined" ? ` → ${endDate}` : ""}
                     </p>
@@ -62,6 +66,7 @@ const TenantBookings = () => {
                   <Badge variant={statusVariant[status] ?? "outline"} className="capitalize">
                     {status}
                   </Badge>
+                  {status==="pending"&&<button disabled={Boolean(busy)} onClick={()=>cancel(id)} className="text-sm underline text-destructive">Withdraw</button>}
                 </CardContent>
               </Card>
             );

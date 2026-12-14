@@ -1,0 +1,21 @@
+name: Marketplace frontend build
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: |
+          rm -rf node_modules
+          npm install --no-package-lock --no-audit --no-fund
+      - name: Typecheck and production build
+        working-directory: frontend
+        run: npm run build

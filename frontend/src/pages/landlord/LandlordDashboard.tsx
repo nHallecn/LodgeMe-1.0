@@ -1,123 +1,30 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
-import { propertiesAPI, paymentsAPI, invoicesAPI, bookingsAPI } from "@/lib/api";
 import DashboardLayout from "@/components/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Building2, CreditCard, FileText, ClipboardList, Loader2 } from "lucide-react";
-
-const LandlordDashboard = () => {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const [stats, setStats] = useState({ properties: 0, payments: 0, invoices: 0, bookings: 0 });
-  const [pendingBookings, setPendingBookings] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const [props, payments, invoices, bookings] = await Promise.all([
-          propertiesAPI.getByLandlord(String(user?.id || "")).catch(() => ({ data: [] })),
-          paymentsAPI.getByLandlord().catch(() => ({ data: [] })),
-          invoicesAPI.getByLandlord().catch(() => ({ data: [] })),
-          bookingsAPI.getByLandlord().catch(() => ({ data: [] })),
-        ]);
-        const propList  = Array.isArray(props.data)    ? props.data    : props.data.properties || [];
-        const payList   = Array.isArray(payments.data)  ? payments.data  : [];
-        const invList   = Array.isArray(invoices.data)  ? invoices.data  : [];
-        const bookList  = Array.isArray(bookings.data)  ? bookings.data  : [];
-        setStats({ properties: propList.length, payments: payList.length, invoices: invList.length, bookings: bookList.length });
-        setPendingBookings(bookList.filter((b: any) => b.status === "pending").slice(0, 5));
-      } catch { /* ignore */ }
-      finally { setLoading(false); }
-    };
-    fetchStats();
-  }, [user]);
-
-  const cards = [
-    { title: "Properties", value: stats.properties, icon: Building2,    color: "text-primary",    bg: "bg-primary/10",  path: "/landlord/properties" },
-    { title: "Bookings",   value: stats.bookings,   icon: ClipboardList, color: "text-blue-600",   bg: "bg-blue-100",    path: "/landlord/bookings"   },
-    { title: "Payments",   value: stats.payments,   icon: CreditCard,    color: "text-green-600",  bg: "bg-green-100",   path: "/landlord/payments"   },
-    { title: "Invoices",   value: stats.invoices,   icon: FileText,      color: "text-orange-600", bg: "bg-orange-100",  path: "/landlord/invoices"   },
-  ];
-
-  return (
-    <DashboardLayout title="Dashboard" subtitle={`Welcome back, ${user?.name || "Landlord"}`}>
-      {loading ? (
-        <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-      ) : (
-        <>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-            {cards.map((card) => (
-              <div key={card.title} onClick={() => navigate(card.path)} className="cursor-pointer">
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardContent className="flex items-center gap-4 p-6">
-                    <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${card.bg}`}>
-                      <card.icon className={`h-6 w-6 ${card.color}`} />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">{card.title}</p>
-                      <p className="font-display text-2xl font-bold text-foreground">{card.value}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            ))}
-          </div>
-
-          {pendingBookings.length > 0 && (
-            <Card className="border-yellow-200 bg-yellow-50 mb-6">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="font-display text-base flex items-center gap-2">
-                  <ClipboardList className="h-4 w-4 text-yellow-600" />
-                  {pendingBookings.length} Pending Booking Request{pendingBookings.length > 1 ? "s" : ""}
-                </CardTitle>
-                <button
-                  onClick={() => navigate("/landlord/bookings")}
-                  className="text-sm font-medium text-primary hover:underline"
-                >
-                  Review All
-                </button>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {pendingBookings.map((b: any) => (
-                  <div key={b.id} className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Room {b.roomId} · Guest #{b.guestId}</span>
-                    <Badge className="bg-yellow-100 text-yellow-800">pending</Badge>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader><CardTitle className="font-display">Quick Actions</CardTitle></CardHeader>
-            <CardContent className="flex flex-wrap gap-3">
-              <button
-                onClick={() => navigate("/landlord/properties/new")}
-                className="inline-flex items-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
-              >
-                + Add Property
-              </button>
-              <button
-                onClick={() => navigate("/landlord/bookings")}
-                className="inline-flex items-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
-              >
-                Review Bookings
-              </button>
-              <button
-                onClick={() => navigate("/landlord/maintenance")}
-                className="inline-flex items-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
-              >
-                Check Tickets
-              </button>
-            </CardContent>
-          </Card>
-        </>
-      )}
-    </DashboardLayout>
-  );
-};
-
-export default LandlordDashboard;
+import { propertiesAPI, bookingsAPI, paymentsAPI, invoicesAPI, visitsAPI } from "@/lib/api";
+import { rentText } from "@/lib/listings";
+import type { Property } from "@/types";
+import { ArrowUpRight, Building2, Wallet, CalendarDays, ClipboardList, Plus } from "lucide-react";
+export default function LandlordDashboard() {
+ const {user}=useAuth();
+ const {data,isLoading,isError,refetch}=useQuery({queryKey:["landlord-overview",user?.id],queryFn:async()=>{
+   const [p,b,f,i,v]=await Promise.all([propertiesAPI.getByLandlord(String(user?.id)),bookingsAPI.getByLandlord(),paymentsAPI.getByLandlord(),invoicesAPI.getByLandlord(),visitsAPI.getByLandlord()]);
+   return {properties:(Array.isArray(p.data)?p.data:p.data.properties||[]) as Property[],bookings:Array.isArray(b.data)?b.data:[],payments:Array.isArray(f.data)?f.data:[],invoices:Array.isArray(i.data)?i.data:[],visits:Array.isArray(v.data)?v.data:[]};
+ }});
+ const totalRooms=data?.properties.reduce((n,p)=>n+(p.totalRooms??p.rooms?.length??0),0)||0;
+ const occupied=data?.properties.reduce((n,p)=>n+(p.occupiedRooms||0),0)||0;
+ const pending=data?.bookings.filter(b=>b.status==="pending")||[];
+ const visits=data?.visits.filter(v=>v.status==="pending")||[];
+ const totalPayments=data?.payments.reduce((n,p)=>n+(Number(p.amount)||0),0)||0;
+ const due=data?.invoices.filter(i=>["pending","unpaid","overdue"].includes(i.status)).reduce((n,i)=>n+(Number(i.amount)||0),0)||0;
+ return <DashboardLayout title="Property workspace" subtitle={`Welcome back, ${user?.name||"Landlord"}`}>
+  <div className="flex flex-wrap justify-between gap-4 items-center rounded-2xl bg-[#123d32] p-6 text-white"><div><h2 className="font-display text-2xl font-bold">Manage your rentals</h2><p className="mt-1 text-emerald-100">Track occupancy, payments and tenant requests.</p></div><Link to="/landlord/properties/new" className="flex gap-2 items-center rounded-lg bg-white px-4 py-3 text-sm font-semibold text-emerald-900"><Plus size={18}/> New property</Link></div>
+  {isLoading?<p className="py-12" role="status">Loading your workspace…</p>:isError?<div className="mt-6 rounded-xl border bg-card p-6"><p>Some dashboard data could not be loaded. No estimates are shown.</p><button className="mt-2 text-primary underline" onClick={()=>refetch()}>Retry</button></div>:<><div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {[{title:"Rooms occupied now",value:`${occupied} / ${totalRooms}`,Icon:Building2,to:"properties"},{title:"Payments recorded (all time)",value:rentText(totalPayments),Icon:Wallet,to:"payments"},{title:"Outstanding invoice value",value:rentText(due),Icon:ClipboardList,to:"invoices"},{title:"Pending viewing requests",value:String(visits.length),Icon:CalendarDays,to:"visits"}].map(({title,value,Icon,to})=><Link to={"/landlord/"+to} key={title} className="rounded-2xl border bg-card p-5 shadow-sm"><div className="flex justify-between text-primary"><Icon size={22}/><ArrowUpRight size={18}/></div><p className="mt-4 text-sm text-muted-foreground">{title}</p><p className="mt-1 font-display text-2xl font-bold">{value}</p></Link>)}</div>
+  <div className="mt-6 grid gap-5 lg:grid-cols-2">
+  <section className="rounded-2xl border bg-card p-5"><div className="flex justify-between items-center gap-3"><h2 className="font-bold text-lg">Booking requests ({pending.length})</h2><Link to="/landlord/bookings" className="text-sm font-semibold text-primary">Review all</Link></div>{pending.length?pending.slice(0,5).map(b=><div className="mt-3 border-t pt-3" key={b.id}><p className="font-medium">{b.propertyName||"Property"} · Room {b.roomNumber||b.roomId}</p><p className="text-sm text-muted-foreground">Move-in {String(b.startDate).slice(0,10)}</p></div>):<p className="mt-4 text-sm text-muted-foreground">No requests pending.</p>}</section>
+  <section className="rounded-2xl border bg-card p-5"><div className="flex justify-between items-center gap-3"><h2 className="font-bold text-lg">Your portfolio</h2><Link to="/landlord/properties" className="text-sm font-semibold text-primary">Manage</Link></div>{data?.properties.length ? data.properties.slice(0,6).map(p=>{const total=p.totalRooms??p.rooms?.length??0;const used=p.occupiedRooms||0;return <div key={p.id||p._id} className="mt-4"><div className="flex gap-3 justify-between text-sm"><strong>{p.name||p.title}</strong><span>{used}/{total} occupied</span></div><div className="mt-2 h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-emerald-700" style={{width:(total?Math.min(100,used/total*100):0)+"%"}}/></div></div>;}):<p className="mt-4 text-sm text-muted-foreground">Add a property to start tracking occupancy.</p>}</section></div>
+  <p className="mt-4 text-xs text-muted-foreground">Payments recorded are landlord-entered records, not independently verified settlements.</p></>}
+ </DashboardLayout>;
+}
