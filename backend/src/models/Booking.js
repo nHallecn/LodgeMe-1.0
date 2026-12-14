@@ -79,6 +79,7 @@ class Booking {
       const booking = rows[0];
       validateTransition(booking.status, status);
       if (booking.status === status) return 1;
+      if (status === "completed" && booking.startDate > new Date().toISOString().slice(0,10)) throw failure("A rental cannot be completed before move-in");
       if (status === "active") {
         if (!room.isAvailable) throw failure("Room is not accepting bookings");
         validateDates(booking.startDate, booking.endDate);

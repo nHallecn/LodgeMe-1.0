@@ -31,7 +31,9 @@ test("marketplace MySQL integration", {skip:process.env.RUN_MYSQL_INTEGRATION!==
   const winnerGuest=results[0].status==="fulfilled"?guest:other;
   const loserGuest=winnerGuest===guest?other:guest;
   await assert.rejects(Review.create(property,winnerGuest,5,"Before completion"),e=>e.statusCode===403);
-  await Booking.updateStatus(winner,"completed");
+  await assert.rejects(Booking.updateStatus(winner,"completed"),e=>e.statusCode===409);
+  const [historical]=await pool.execute("INSERT INTO bookings (guestId,roomId,startDate,endDate,status) VALUES (?,?,?,?,?)",[winnerGuest,a,"2020-01-01","2020-02-01","active"]);
+  await Booking.updateStatus(historical.insertId,"completed");
   await assert.rejects(Review.create(property,loserGuest,5,"No completed stay"),e=>e.statusCode===403);
   await Review.create(property,winnerGuest,5,"Completed rental");
   await assert.rejects(Review.create(property,winnerGuest,4,"Duplicate"),e=>e.statusCode===409);

@@ -88,6 +88,7 @@ const LandlordBookings = () => {
             {b.endDate ? ` · Move-out: ${new Date(b.endDate).toLocaleDateString()}` : " · Open-ended"}
           </p>
         </div>
+        {b.status === "active" && <div className="flex flex-wrap gap-2 ml-4"><Button size="sm" variant="outline" disabled={updating===id || String(b.startDate).slice(0,10)>new Date().toISOString().slice(0,10)} onClick={()=>{if(window.confirm("Mark this rental as completed? It will no longer block room availability."))handleStatus(id,"completed");}}>Complete rental</Button><Button size="sm" variant="outline" disabled={updating===id} onClick={()=>{if(window.confirm("Cancel this active rental? Existing financial records will be retained."))handleStatus(id,"cancelled");}}>Cancel rental</Button></div>}
         {b.status === "pending" && (
           <div className="flex gap-2 ml-4">
             <Button
