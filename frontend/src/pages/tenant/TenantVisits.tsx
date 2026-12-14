@@ -55,7 +55,7 @@ const TenantVisits = () => {
             <Card key={String(v.id)}>
               <CardContent className="p-4 flex items-center justify-between">
                 <div>
-                  <p className="font-medium">Property #{String(v.propertyId)}</p>
+                  <p className="font-medium">{String(v.propertyName || "Property #" + String(v.propertyId))}</p>
                   <p className="text-sm text-muted-foreground">
                     {String(v.requestedDate || "").split("T")[0]}
                     {v.requestedTime ? ` at ${String(v.requestedTime)}` : ""}
@@ -66,8 +66,6 @@ const TenantVisits = () => {
                   <Badge variant={statusColor[String(v.status)] as "default" | "secondary" | "destructive" | "outline"}>
                     {String(v.status)}
                   </Badge>
-                  {v.status === "pending" && (
-                    <button onClick={() => handleCancel(String(v.id))}
                       className="text-xs text-destructive hover:underline">
                       Cancel
                     </button>

@@ -20,7 +20,7 @@ const NewMaintenanceTicket = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      await maintenanceAPI.create({ title: form.title, description: form.description, priority: form.priority, room: form.roomId });
+      await maintenanceAPI.create({ title: form.title, description: form.description, priority: form.priority, roomId: form.roomId });
       toast({ title: "Maintenance request submitted" });
       navigate("/tenant/maintenance");
     } catch {

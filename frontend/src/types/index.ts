@@ -21,6 +21,7 @@ export interface Property {
   type: string;
   landlord: string | User;
   rooms: Room[];
+  matchingRooms?: Room[];
   images: string[];
   amenities: string[];
   totalRooms?: number;        // ← added: raw DB field
@@ -44,6 +45,7 @@ export interface Room {
   description: string;
   amenities: string[];
   isAvailable: boolean;
+  acceptingBookings?: boolean;
   images: string[];
 }
 
@@ -83,6 +85,7 @@ export interface Invoice {
 
 export interface MaintenanceTicket {
   _id: string;
+  id?: string | number;
   room: string | Room;
   user: string | User;
   title: string;

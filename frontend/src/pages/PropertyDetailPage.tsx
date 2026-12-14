@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { propertiesAPI, bookingsAPI, visitsAPI } from "@/lib/api";
 import { Property, Room } from "@/types";
 import Navbar from "@/components/Navbar";
@@ -10,20 +10,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { MapPin, Star, ArrowLeft, Loader2, CheckCircle } from "lucide-react";
+import { MapPin, Heart, ArrowLeft, Loader2, CheckCircle, Images } from "lucide-react";
+import { useSaved } from "@/context/SavedContext";
+import { rentText, validRange } from "@/lib/listings";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
 function safeJson(val: unknown): string[] {
   if (!val) return [];
-  if (Array.isArray(val)) return val;
-  try { return JSON.parse(val as string); } catch { return []; }
+  if (Array.isArray(val)) return val.filter(x => typeof x === "string");
+  try { const parsed = JSON.parse(val as string); return Array.isArray(parsed) ? parsed.filter(x => typeof x === "string") : []; } catch { return []; }
 }
 
 function normaliseRoom(r: Record<string, unknown>): Room {
   return {
     _id:           String(r.id ?? r._id ?? ""),
-    id:            r.id ?? r._id,
+    id:            String(r.id ?? r._id ?? ""),
     property:      String(r.propertyId ?? r.property ?? ""),
     roomNumber:    String(r.roomNumber ?? ""),
     type:          String(r.roomType ?? r.type ?? ""),
@@ -33,6 +35,7 @@ function normaliseRoom(r: Record<string, unknown>): Room {
     monthlyRent:   parseFloat(String(r.monthlyRent ?? r.price ?? 0)),
     cautionDeposit:Number(r.cautionDeposit) || 0,
     isAvailable:   Boolean(r.isAvailable ?? true),
+    acceptingBookings: Boolean(r.acceptingBookings ?? r.isAvailable ?? false),
     description:   String(r.description ?? ""),
     amenities:     safeJson(r.amenities),
     images:        safeJson(r.images),
@@ -40,16 +43,26 @@ function normaliseRoom(r: Record<string, unknown>): Room {
 }
 
 // ── Book Room Modal ────────────────────────────────────────────────────────
-const BookRoomModal = ({ room, propertyTitle, open, onClose }:
-  { room: Room; propertyTitle: string; open: boolean; onClose: () => void }) => {
+const BookRoomModal = ({ room, propertyTitle, open, onClose, initialStart, initialEnd }:
+  { room: Room; propertyTitle: string; open: boolean; onClose: () => void; initialStart?: string; initialEnd?: string }) => {
   const { toast } = useToast();
   const navigate  = useNavigate();
-  const [startDate, setStartDate] = useState("");
-  const [endDate,   setEndDate]   = useState("");
+  const [startDate, setStartDate] = useState(initialStart || "");
+  const [endDate,   setEndDate]   = useState(initialEnd || "");
   const [loading,   setLoading]   = useState(false);
 
+  const [availability,setAvailability] = useState<"idle"|"checking"|"available"|"unavailable"|"error">("idle");
+  useEffect(() => {
+    let active=true;
+    if (!validRange(startDate,endDate)) { setAvailability("idle"); return; }
+    setAvailability("checking");
+    const timer=window.setTimeout(()=>{
+      propertiesAPI.availability(room._id,startDate,endDate).then(({data})=>{if(active)setAvailability(data.available?"available":"unavailable");}).catch(()=>{if(active)setAvailability("error");});
+    },250);
+    return ()=>{active=false;window.clearTimeout(timer);};
+  },[room._id,startDate,endDate]);
   const handleSubmit = async () => {
-    if (!startDate) { toast({ title: "Please select a move-in date", variant: "destructive" }); return; }
+    if (!validRange(startDate,endDate) || availability !== "available") { toast({ title: "Choose valid available dates", variant: "destructive" }); return; }
     const roomId = room._id || String(room.id ?? "");
     if (!roomId) { toast({ title: "Invalid room, please try again", variant: "destructive" }); return; }
     setLoading(true);
@@ -66,7 +79,7 @@ const BookRoomModal = ({ room, propertyTitle, open, onClose }:
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Book Room {room.roomNumber}</DialogTitle>
           <DialogDescription>{propertyTitle}</DialogDescription>
@@ -84,22 +97,29 @@ const BookRoomModal = ({ room, propertyTitle, open, onClose }:
           <div className="space-y-2">
             <Label>Move-in Date <span className="text-destructive">*</span></Label>
             <Input type="date" value={startDate} min={new Date().toISOString().split("T")[0]}
-              onChange={(e) => setStartDate(e.target.value)} />
+              onChange={(e) => {setAvailability("idle");setStartDate(e.target.value);}} />
           </div>
           <div className="space-y-2">
             <Label>Move-out Date <span className="text-xs text-muted-foreground">(optional)</span></Label>
             <Input type="date" value={endDate} min={startDate}
-              onChange={(e) => setEndDate(e.target.value)} />
+              onChange={(e) => {setAvailability("idle");setEndDate(e.target.value);}} />
           </div>
+          <div className="rounded-lg border p-3 text-sm space-y-2">
+            <div className="flex justify-between"><span>Monthly rent</span><strong>{rentText(room.price)}</strong></div>
+            <div className="flex justify-between"><span>Security deposit</span><strong>{rentText(room.cautionDeposit || 0)}</strong></div>
+            <div className="border-t pt-2 flex justify-between"><span>First month + deposit</span><strong>{rentText(room.price + (room.cautionDeposit || 0))}</strong></div>
+            <p className="text-xs text-muted-foreground">Estimate only. Confirm payment schedule and any additional costs with the landlord. No payment is collected now.</p>
+          </div>
+          <p role="status" className="text-sm">{({idle:"Choose your rental dates.",checking:"Checking availability…",available:"Available for these dates. Subject to landlord approval.",unavailable:"This room is not available for the selected dates.",error:"Availability could not be checked. Change dates or try again."})[availability]}</p>
         </div>
         <DialogFooter className="gap-2">
           <button onClick={onClose} disabled={loading}
             className="inline-flex items-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50">
             Cancel
           </button>
-          <button onClick={handleSubmit} disabled={loading}
+          <button onClick={handleSubmit} disabled={loading || availability !== "available"}
             className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />} Confirm Booking
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />} Send booking request
           </button>
         </DialogFooter>
       </DialogContent>
@@ -151,7 +171,7 @@ const VisitModal = ({ propertyId, propertyTitle, open, onClose }:
           <div className="space-y-2">
             <Label>Notes <span className="text-xs text-muted-foreground">(optional)</span></Label>
             <Textarea placeholder="e.g. Coming with my family, interested in ground floor..."
-              value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
+              maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
           </div>
         </div>
         <DialogFooter className="gap-2">
@@ -172,6 +192,10 @@ const VisitModal = ({ propertyId, propertyTitle, open, onClose }:
 // ── Main Page ──────────────────────────────────────────────────────────────
 const PropertyDetailPage = () => {
   const { id }    = useParams<{ id: string }>();
+  const [params] = useSearchParams();
+  const {ids, toggle}=useSaved();
+  const [galleryOpen,setGalleryOpen]=useState(false);
+  const [photo,setPhoto]=useState(0);
   const navigate  = useNavigate();
   const { isAuthenticated, user } = useAuth();
   const [property,       setProperty]       = useState<Property | null>(null);
@@ -183,10 +207,12 @@ const PropertyDetailPage = () => {
 
   useEffect(() => {
     if (!id) return;
+    let active=true; setLoading(true); setProperty(null); setRooms([]);
     (async () => {
       try {
         const propRes = await propertiesAPI.getById(id);
         const prop = propRes.data;
+        if (!active) return;
         setProperty(prop);
         const embedded = (prop.rooms || []) as Record<string, unknown>[];
         if (embedded.length > 0) {
@@ -195,12 +221,13 @@ const PropertyDetailPage = () => {
           try {
             const r = await propertiesAPI.getRooms(id);
             const raw = Array.isArray(r.data) ? r.data : r.data?.rooms || [];
-            setRooms(raw.map(normaliseRoom));
-          } catch { setRooms([]); }
+            if(active) setRooms(raw.map(normaliseRoom));
+          } catch { if(active) setRooms([]); }
         }
-      } catch { setProperty(null); }
-      finally { setLoading(false); }
+      } catch { if(active) setProperty(null); }
+      finally { if(active) setLoading(false); }
     })();
+    return ()=>{active=false;};
   }, [id]);
 
   const isTenant = isAuthenticated && user?.role === "tenant";
@@ -241,42 +268,16 @@ const PropertyDetailPage = () => {
           <ArrowLeft className="h-4 w-4" /> Back to Properties
         </button>
 
-        {/* Images */}
-        <div className="mb-8 grid gap-4 md:grid-cols-2">
-          <div className="aspect-[4/3] overflow-hidden rounded-xl bg-muted">
-            {images[0]
-              ? <img src={images[0]} alt={propTitle} className="h-full w-full object-cover" />
-              : <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/20 to-accent/20">
-                  <span className="font-display text-2xl font-bold text-muted-foreground">LodgeMe</span>
-                </div>
-            }
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            {[images[1], images[2], images[3], images[4]].map((img: string | null | undefined, i: number) => (
-              <div key={i} className="aspect-square overflow-hidden rounded-xl bg-muted">
-                {img ? <img src={img} alt="" className="h-full w-full object-cover" />
-                      : <div className="h-full bg-secondary" />}
-              </div>
-            ))}
-          </div>
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div><h1 className="font-display text-3xl font-bold md:text-4xl">{propTitle}</h1><p className="mt-2 flex items-center gap-1 text-muted-foreground"><MapPin size={16}/>{property.neighborhood ?? property.address}, {property.city}</p></div>
+          <button onClick={()=>toggle(propId)} aria-pressed={ids.includes(propId)} className="flex items-center gap-2 rounded-xl border bg-card px-4 py-2.5 text-sm font-semibold"><Heart size={18} fill={ids.includes(propId)?"currentColor":"none"}/>{ids.includes(propId)?"Saved":"Save home"}</button>
         </div>
-
+        <div className="relative mb-8 overflow-hidden rounded-2xl bg-muted">
+          {images.length ? <button onClick={()=>{setPhoto(0);setGalleryOpen(true);}} className="block w-full text-left" aria-label="Open photo gallery"><img src={images[0]} alt={propTitle} className="max-h-[520px] w-full object-cover aspect-[16/9]"/><span className="absolute bottom-4 right-4 flex items-center gap-2 rounded-lg bg-white px-4 py-2 font-medium text-slate-900"><Images size={18}/> All {images.length} photos</span></button> : <div className="aspect-[16/9] grid place-items-center text-muted-foreground">No property photos provided</div>}
+        </div>
+        <Dialog open={galleryOpen} onOpenChange={setGalleryOpen}><DialogContent className="max-w-4xl"><DialogHeader><DialogTitle>Property photos</DialogTitle><DialogDescription>{photo+1} of {images.length}</DialogDescription></DialogHeader>{images[photo]&&<img src={images[photo]} alt={propTitle+" photo "+(photo+1)} className="max-h-[65vh] w-full object-contain"/>}<div className="flex justify-between"><button disabled={photo===0} onClick={()=>setPhoto(i=>i-1)} className="rounded border px-4 py-2 disabled:opacity-40">Previous</button><button disabled={photo>=images.length-1} onClick={()=>setPhoto(i=>i+1)} className="rounded border px-4 py-2 disabled:opacity-40">Next</button></div></DialogContent></Dialog>
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-6">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <Badge>{property.type}</Badge>
-                <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                  <Star className="h-4 w-4 fill-accent text-accent" /> 4.8
-                </div>
-              </div>
-              <h1 className="font-display text-3xl font-bold">{propTitle}</h1>
-              <div className="mt-2 flex items-center gap-1 text-muted-foreground">
-                <MapPin className="h-4 w-4" />
-                {property.neighborhood ?? property.address}, {property.city}
-              </div>
-            </div>
-
             <Card><CardContent className="p-6">
               <h3 className="font-display text-lg font-semibold mb-3">Description</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">{property.description}</p>
@@ -297,33 +298,35 @@ const PropertyDetailPage = () => {
 
             {/* Rooms */}
             <div>
-              <h3 className="font-display text-lg font-semibold mb-4">Available Rooms</h3>
+              <h3 className="font-display text-lg font-semibold mb-4">Rooms & monthly rent</h3>
               {rooms.length === 0
                 ? <p className="text-sm text-muted-foreground">No rooms listed yet.</p>
                 : (
                   <div className="grid gap-4 sm:grid-cols-2">
                     {rooms.map((room) => (
-                      <Card key={room._id} className={!room.isAvailable ? "opacity-60" : ""}>
+                      <Card key={room._id} className={!room.acceptingBookings ? "opacity-60" : ""}>
                         <CardContent className="p-5">
                           <div className="flex items-center justify-between mb-2">
                             <span className="font-display font-semibold">Room {room.roomNumber}</span>
                             <Badge variant={room.isAvailable ? "default" : "secondary"}>
-                              {room.isAvailable ? "Available" : "Occupied"}
+                              {room.isAvailable ? "Available" : room.acceptingBookings ? "Occupied today" : "Not accepting requests"}
                             </Badge>
                           </div>
-                          <p className="text-xs text-muted-foreground capitalize mb-2">{room.type}</p>
+                          <p className="text-xs text-muted-foreground capitalize mb-2">{room.type} · Up to {room.capacity || 1} people</p>
+                          {room.images?.[0] && <img src={room.images[0]} alt={"Room "+room.roomNumber} loading="lazy" className="mb-3 aspect-[16/10] w-full rounded-lg object-cover"/>}
+                          <p className="text-sm text-muted-foreground mb-2">Deposit: {rentText(room.cautionDeposit||0)}</p>
                           <p className="font-display text-xl font-bold text-primary">
                             XAF {room.price.toLocaleString()}
                             <span className="text-xs font-normal text-muted-foreground">/month</span>
                           </p>
-                          {room.isAvailable && isTenant && (
+                          {room.acceptingBookings && isTenant && (
                             <button onClick={() => { setSelectedRoom(room); setBookModalOpen(true); }}
                               className="mt-3 w-full inline-flex justify-center items-center rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                              Book This Room
+                              Check dates & book
                             </button>
                           )}
-                          {room.isAvailable && !isAuthenticated && (
-                            <button onClick={() => navigate("/login")}
+                          {room.acceptingBookings && !isAuthenticated && (
+                            <button onClick={() => navigate("/login?returnTo="+encodeURIComponent(window.location.pathname+window.location.search))}
                               className="mt-3 w-full inline-flex justify-center items-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-accent">
                               Sign in to Book
                             </button>
@@ -358,7 +361,7 @@ const PropertyDetailPage = () => {
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground">Sign in as a tenant to book or visit.</p>
-                    <button onClick={() => navigate("/login")}
+                    <button onClick={() => navigate("/login?returnTo="+encodeURIComponent(window.location.pathname+window.location.search))}
                       className="w-full inline-flex justify-center items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                       Sign In
                     </button>
@@ -376,7 +379,7 @@ const PropertyDetailPage = () => {
 
       {selectedRoom && (
         <BookRoomModal room={selectedRoom} propertyTitle={propTitle}
-          open={bookModalOpen} onClose={() => { setBookModalOpen(false); setSelectedRoom(null); }} />
+          initialStart={params.get("startDate")||""} initialEnd={params.get("endDate")||""} open={bookModalOpen} onClose={() => { setBookModalOpen(false); setSelectedRoom(null); }} />
       )}
       <VisitModal propertyId={propId} propertyTitle={propTitle}
         open={visitModalOpen} onClose={() => setVisitModalOpen(false)} />

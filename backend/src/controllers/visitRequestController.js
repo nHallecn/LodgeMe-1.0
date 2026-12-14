@@ -4,6 +4,8 @@ const VisitRequestService = require("../services/VisitRequestService");
 exports.createVisitRequest = async (req, res, next) => {
   try {
     const { propertyId, requestedDate, requestedTime, notes } = req.body;
+    const { date } = require("../middleware/validation");
+    if (!date(requestedDate) || requestedDate < new Date().toISOString().slice(0,10) || typeof requestedTime !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(requestedTime) || (notes != null && (typeof notes !== "string" || notes.length > 1000))) return res.status(400).json({ message: "Invalid visit date, time or notes" });
     const visitId = await VisitRequestService.createVisitRequest(
       propertyId, req.user.id, requestedDate, requestedTime, notes
     );
@@ -35,8 +37,9 @@ exports.getLandlordVisits = async (req, res, next) => {
 
 exports.updateVisitStatus = async (req, res, next) => {
   try {
+    if (!["approved","rejected"].includes(req.body.status)) return res.status(400).json({message:"Choose approved or rejected"});
     const affected = await VisitRequestService.updateVisitStatus(req.params.id, req.body.status);
-    if (affected === 0) return res.status(404).json({ message: "Not found" });
+    if (affected === 0) return res.status(409).json({ message: "Visit request is no longer pending" });
     res.status(200).json({ message: "Visit status updated" });
   } catch (e) { next(e); }
 };

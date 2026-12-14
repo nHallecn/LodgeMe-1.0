@@ -29,6 +29,8 @@ class Booking {
       const room = await lockRoom(conn, roomId);
       if (!room.isAvailable) throw failure("Room is not accepting bookings");
       await assertNoOverlap(conn, roomId, startDate, endDate || null);
+      const [existing] = await conn.execute("SELECT id FROM bookings WHERE roomId=? AND guestId=? AND status='pending' AND startDate=? AND endDate <=> ? LIMIT 1 FOR UPDATE",[roomId,guestId,startDate,endDate||null]);
+      if(existing.length) return existing[0].id;
       const [result] = await conn.execute(
         "INSERT INTO bookings (guestId, roomId, startDate, endDate) VALUES (?, ?, ?, ?)",
         [guestId, roomId, startDate, endDate || null]);
@@ -43,7 +45,7 @@ class Booking {
 
   static async findByGuestId(guestId) {
     const [rows] = await pool.execute(
-      "SELECT * FROM bookings WHERE guestId = ? ORDER BY createdAt DESC", [guestId]
+      "SELECT b.*, p.name AS propertyName, r.roomNumber FROM bookings b JOIN rooms r ON r.id=b.roomId JOIN properties p ON p.id=r.propertyId WHERE b.guestId = ? ORDER BY b.createdAt DESC", [guestId]
     );
     return rows;
   }
@@ -55,7 +57,7 @@ class Booking {
 
   static async findByLandlordId(landlordId) {
     const [rows] = await pool.execute(
-      `SELECT b.* FROM bookings b
+      `SELECT b.*, p.name AS propertyName, r.roomNumber FROM bookings b
        JOIN rooms r ON b.roomId = r.id
        JOIN properties p ON r.propertyId = p.id
        WHERE p.landlordId = ?

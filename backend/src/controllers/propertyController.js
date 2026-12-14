@@ -98,3 +98,12 @@ exports.updateRoomAvailability = async (req, res, next) => {
     res.status(200).json({ message: "Room availability updated" });
   } catch (error) { next(error); }
 };
+
+exports.checkRoomAvailability = async (req, res, next) => {
+  try {
+    const Room = require("../models/Room");
+    const result = await Room.availability(req.params.roomId, req.query.startDate, req.query.endDate);
+    if (!result) return res.status(404).json({message:"Room not found"});
+    res.json(result);
+  } catch (error) { next(error); }
+};

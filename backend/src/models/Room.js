@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { discoveryFilters } = require("../utils/discovery");
 const occupancy = "EXISTS (SELECT 1 FROM bookings b WHERE b.roomId = rooms.id AND b.status = 'active' AND b.startDate <= CURRENT_DATE AND (b.endDate IS NULL OR b.endDate > CURRENT_DATE))";
 
 class Room {
@@ -35,9 +36,17 @@ class Room {
       monthlyRent: parseFloat(r.monthlyRent) || 0,
       cautionDeposit: r.cautionDeposit,
       isAvailable: Boolean(r.isAvailable) && !Boolean(r.occupied),
+      acceptingBookings: Boolean(r.isAvailable),
       description: r.description || "",
       images: (() => { try { return Array.isArray(r.images) ? r.images : JSON.parse(r.images || "[]"); } catch { return []; } })(),
     }));
+  }
+
+  static async availability(id, startDate, endDate) {
+    const { clauses, params } = discoveryFilters({ startDate, endDate });
+    if (!startDate) throw Object.assign(new Error("Move-in date required"), {statusCode:400});
+    const [rows] = await pool.execute("SELECT r.id, (" + clauses.join(" AND ") + ") AS available FROM rooms r WHERE r.id = ?", [...params, id]);
+    return rows.length ? { available: Boolean(rows[0].available) } : null;
   }
 
   static async update(id, { roomNumber, roomType, capacity, monthlyRent, cautionDeposit, isAvailable, description, images }) {

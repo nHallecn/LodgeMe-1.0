@@ -12,6 +12,8 @@ interface Booking {
   _id?: string;
   guestId: number;
   roomId: number;
+  roomNumber?: string;
+  propertyName?: string;
   startDate: string;
   endDate?: string;
   status: string;
@@ -53,8 +55,9 @@ const LandlordBookings = () => {
         prev.map((b) => (String(b.id) === id || b._id === id ? { ...b, status } : b))
       );
       toast({ title: `Booking ${status}` });
-    } catch {
-      toast({ title: "Failed to update booking", variant: "destructive" });
+    } catch (error) {
+      const err=error as {response?:{data?:{message?:string}}};
+      toast({ title: "Failed to update booking", description:err.response?.data?.message, variant: "destructive" });
     } finally {
       setUpdating(null);
     }
@@ -81,7 +84,7 @@ const LandlordBookings = () => {
             <Badge className={statusColors[b.status] || ""}>{b.status}</Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            Room {b.roomId} · Guest #{b.guestId} · Move-in: {new Date(b.startDate).toLocaleDateString()}
+            {b.propertyName || "Property"} · Room {b.roomNumber || b.roomId} · Guest #{b.guestId} · Move-in: {new Date(b.startDate).toLocaleDateString()}
             {b.endDate ? ` · Move-out: ${new Date(b.endDate).toLocaleDateString()}` : " · Open-ended"}
           </p>
         </div>

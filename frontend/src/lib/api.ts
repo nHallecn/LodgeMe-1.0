@@ -18,10 +18,10 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.url?.startsWith("/auth/")) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
-      window.location.href = "/login";
+      window.location.href = "/login?returnTo=" + encodeURIComponent(window.location.pathname + window.location.search);
     }
     return Promise.reject(error);
   }
@@ -43,6 +43,7 @@ export const propertiesAPI = {
   delete:        (id: string) => api.delete(`/properties/${id}`),
   getByLandlord: (landlordId: string) => api.get(`/properties/landlord/${landlordId}`),
   getRooms:      (propertyId: string) => api.get(`/properties/${propertyId}/rooms`),
+  availability: (roomId: string, startDate: string, endDate: string) => api.get(`/properties/rooms/${roomId}/availability`, { params: {startDate, endDate: endDate || undefined} }),
   getRoomById:   (roomId: string) => api.get(`/properties/rooms/${roomId}`),
   addRoom:       (propertyId: string, data: Record<string, unknown>) => api.post(`/properties/${propertyId}/rooms`, data),
   updateRoom:    (roomId: string, data: Record<string, unknown>) => api.put(`/properties/rooms/${roomId}`, data),

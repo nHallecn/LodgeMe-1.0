@@ -11,6 +11,7 @@ const {
   updateRoom,
   deleteRoom,
   getRoomById,
+  checkRoomAvailability,
   getRoomsByProperty,
   updateRoomAvailability,
 } = require("../controllers/propertyController");
@@ -29,6 +30,7 @@ router.get("/landlord/:landlordId", protect, authorize("landlord", "admin"), own
 
 // Room sub-routes — must be before /:id
 router.get("/rooms/:roomId", getRoomById);
+router.get("/rooms/:roomId/availability", checkRoomAvailability);
 router.put("/rooms/:roomId", protect, authorize("landlord", "admin"), access("room", "roomId", "owner"), validateRoom, updateRoom);
 router.delete("/rooms/:roomId", protect, authorize("landlord", "admin"), access("room", "roomId", "owner"), deleteRoom);
 router.patch("/rooms/:roomId/availability", protect, authorize("landlord", "admin"), access("room", "roomId", "owner"), validateAvailability, updateRoomAvailability);

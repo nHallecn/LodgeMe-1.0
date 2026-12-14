@@ -51,7 +51,7 @@ const LandlordMaintenance = () => {
   const handleAdvance = async (ticket: MaintenanceTicket) => {
     const next = nextStatus[ticket.status];
     if (!next) return;
-    const id = ticket._id;
+    const id = String(ticket.id ?? ticket._id);
     setUpdating(id);
     try {
       await maintenanceAPI.update(id, {
@@ -60,7 +60,7 @@ const LandlordMaintenance = () => {
         priority: ticket.priority,
         status: next,
       });
-      setTickets((prev) => prev.map((t) => t._id === id ? { ...t, status: next as MaintenanceTicket["status"] } : t));
+      setTickets((prev) => prev.map((t) => String(t.id ?? t._id) === id ? { ...t, status: next as MaintenanceTicket["status"] } : t));
       toast({ title: `Ticket marked as ${next.replace("_", " ")}` });
     } catch {
       toast({ title: "Failed to update ticket", variant: "destructive" });
@@ -118,7 +118,7 @@ const LandlordMaintenance = () => {
           ) : (
             <div className="space-y-3">
               {tickets.map((ticket) => (
-                <div key={ticket._id} className="border rounded-lg p-4 hover:bg-muted/50 transition">
+                <div key={String(ticket.id ?? ticket._id)} className="border rounded-lg p-4 hover:bg-muted/50 transition">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
@@ -139,10 +139,10 @@ const LandlordMaintenance = () => {
                       {nextStatus[ticket.status] && (
                         <Button
                           size="sm" variant="outline"
-                          disabled={updating === ticket._id}
+                          disabled={updating === String(ticket.id ?? ticket._id)}
                           onClick={() => handleAdvance(ticket)}
                         >
-                          {updating === ticket._id
+                          {updating === String(ticket.id ?? ticket._id)
                             ? <Loader2 className="h-3 w-3 animate-spin" />
                             : `Mark ${nextStatus[ticket.status].replace("_", " ")}`}
                         </Button>
