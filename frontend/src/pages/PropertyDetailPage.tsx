@@ -21,9 +21,12 @@ function safeJson(val: unknown): string[] {
 }
 
 function normaliseRoom(r: Record<string, unknown>): Room {
+  const rawId = r.id ?? r._id;
+  const id = typeof rawId === "string" || typeof rawId === "number" ? rawId : undefined;
+
   return {
-    _id:           String(r.id ?? r._id ?? ""),
-    id:            r.id ?? r._id,
+    _id:           String(id ?? ""),
+    id,
     property:      String(r.propertyId ?? r.property ?? ""),
     roomNumber:    String(r.roomNumber ?? ""),
     type:          String(r.roomType ?? r.type ?? ""),
