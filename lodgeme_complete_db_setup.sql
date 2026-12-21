@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   guestId     INT  NOT NULL,
   roomId      INT  NOT NULL,
   startDate   DATE NOT NULL,
-  endDate     DATE CHECK (endDate IS NULL OR endDate > startDate),
+  endDate     DATE,
   status      ENUM('pending', 'active', 'completed', 'cancelled') DEFAULT 'pending',
   createdAt   TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
   updatedAt   TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL,
@@ -92,7 +92,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   INDEX idx_status       (status),
   INDEX idx_startDate    (startDate),
   INDEX idx_guest_status (guestId, status),
-  INDEX idx_booking_overlap (roomId, status, startDate, endDate)
+  INDEX idx_booking_overlap (roomId, status, startDate, endDate),
+  CONSTRAINT chk_booking_dates CHECK (endDate IS NULL OR endDate > startDate)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
