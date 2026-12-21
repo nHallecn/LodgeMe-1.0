@@ -45,8 +45,7 @@ cd LodgeMe-1.0
 
 ### 2\. Database Setup
 
-1. Create a MySQL database named `lodgeme_db`.
-2. Run the provided SQL script (`lodgeme_complete_db_setup.sql`) to create the necessary tables and structure.
+On a fresh MySQL instance, run `lodgeme_complete_db_setup.sql` to create the `lodgeme_db` database and its tables. For an existing database, follow the migration instructions linked below.
 
 ### 3\. Backend Setup
 
@@ -67,6 +66,7 @@ cd LodgeMe-1.0
 ```env
    PORT=5000
    DB_HOST=localhost
+   DB_PORT=3306
    DB_USER=your_mysql_user
    DB_PASSWORD=your_mysql_password
    DB_NAME=lodgeme_db
