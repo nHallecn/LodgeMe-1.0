@@ -3,10 +3,13 @@ import axios from "axios";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
-const api = axios.create({
+const createApiClient = () => axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json" },
 });
+
+const api = createApiClient();
+const authClient = createApiClient();
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
@@ -30,9 +33,9 @@ api.interceptors.response.use(
 export default api;
 
 export const authAPI = {
-  login:    (email: string, password: string) => api.post("/auth/login", { email, password }),
+  login:    (email: string, password: string) => authClient.post("/auth/login", { email, password }),
   register: (data: { name: string; email: string; password: string; role: string }) =>
-    api.post("/auth/register", data),
+    authClient.post("/auth/register", data),
 };
 
 export const propertiesAPI = {
