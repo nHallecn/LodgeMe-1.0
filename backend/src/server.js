@@ -16,6 +16,12 @@ const errorHandler             = require("./utils/errorHandler");
 const app = express();
 
 app.disable("x-powered-by");
+
+// Hosting probes check the Express process without consuming the API request quota.
+app.get("/healthz", (_req, res) => {
+  res.set("Cache-Control", "no-store").status(200).json({ status: "ok" });
+});
+
 const allowedOrigins = new Set((process.env.CORS_ORIGINS || (process.env.NODE_ENV === "production" ? "" : "http://localhost:8081,http://localhost:5173,http://localhost:3000")).split(",").map(s => s.trim()).filter(Boolean));
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)) }));
 const { rateLimit } = require("./middleware/rateLimit");
